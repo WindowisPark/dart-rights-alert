@@ -1,0 +1,24 @@
+# 비밀값: 실제 키는 .env에만 두고 절대 커밋하지 않는다
+.env
+.env.*
+!.env.example
+
+# Gradle / Maven
+.gradle/
+build/
+target/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IntelliJ / VS Code
+.idea/
+*.iml
+out/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 로그
+*.log
+logs/
