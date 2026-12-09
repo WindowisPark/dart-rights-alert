@@ -24,4 +24,22 @@ class ReportNameTest {
         assertThat(ReportName.isTarget(reportNm)).isEqualTo(target);
         assertThat(ReportName.isCorrection(reportNm)).isEqualTo(correction);
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            주요사항보고서(유상증자결정)                         | true  | false
+            [정정제출요구]증권신고서(지분증권)                   | true  | false
+            [첨부추가]증권신고서(지분증권)                       | true  | false
+            [정정제출요구][첨부추가]증권신고서(지분증권)         | true  | false
+            [정정명령부과]주요사항보고서(유상증자결정)           | true  | false
+            [기재정정]주요사항보고서(유상증자결정)               | false | true
+            [정정제출요구][기재정정]증권신고서(지분증권)         | false | true
+            [발행조건확정]증권신고서(지분증권)                   | false | true
+            [첨부정정]주요사항보고서(유상증자결정)               | false | false
+            [처음보는머리말]증권신고서(지분증권)                 | false | true
+            """)
+    void 원본과_원문을_읽을_정정을_가른다(String reportNm, boolean original, boolean needsLookup) {
+        assertThat(ReportName.isOriginal(reportNm)).isEqualTo(original);
+        assertThat(ReportName.needsOriginLookup(reportNm)).isEqualTo(needsLookup);
+    }
 }

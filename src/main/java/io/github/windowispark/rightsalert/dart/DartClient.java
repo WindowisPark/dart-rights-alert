@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
@@ -49,11 +50,39 @@ public class DartClient {
                 .retrieve()
                 .body(byte[].class));
         // 키가 틀리거나 한도를 넘으면 zip 대신 오류 XML이 온다
-        if (body == null || body.length < 2 || body[0] != 'P' || body[1] != 'K') {
-            String head = body == null ? "" : new String(body, 0, Math.min(body.length, 300), StandardCharsets.UTF_8);
-            throw new DartApiException("corpCode.xml 응답이 zip이 아니다: " + head);
+        if (!isZip(body)) {
+            throw new DartApiException("corpCode.xml 응답이 zip이 아니다: " + head(body));
         }
         return body;
+    }
+
+    /**
+     * 공시 원문 zip. 원문이 없으면(014) 비어 있다. 첨부만 정정한 공시([첨부정정])가 그렇다.
+     */
+    public Optional<byte[]> document(String rceptNo) {
+        byte[] body = call("document.xml", () -> rest.get()
+                .uri(u -> u.path("/document.xml")
+                        .queryParam("crtfc_key", apiKey())
+                        .queryParam("rcept_no", rceptNo)
+                        .build())
+                .retrieve()
+                .body(byte[].class));
+        if (isZip(body)) {
+            return Optional.of(body);
+        }
+        String head = head(body);
+        if (head.contains("<status>014</status>")) {
+            return Optional.empty();
+        }
+        throw new DartApiException("document.xml 응답이 zip이 아니다 (" + rceptNo + "): " + head);
+    }
+
+    private static boolean isZip(byte[] body) {
+        return body != null && body.length >= 2 && body[0] == 'P' && body[1] == 'K';
+    }
+
+    private static String head(byte[] body) {
+        return body == null ? "" : new String(body, 0, Math.min(body.length, 300), StandardCharsets.UTF_8);
     }
 
     /**

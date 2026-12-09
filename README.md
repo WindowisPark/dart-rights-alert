@@ -36,7 +36,8 @@ Job은 기본으로 꺼져 있고, 실행할 때 켜고 이름을 준다.
 
 # 수집: from 하루, 또는 from~to 기간
 #   1) 공시 목록(유상증자결정, 증권신고서(지분증권)) → disclosure
-#   2) 그 회사들의 유상증자결정(piicDecsn)·증권신고서(estkRs) API 원본 → api_response (직전과 같으면 저장하지 않음)
+#   2) 정정공시 원문에서 최초제출일을 읽어 원본 공시에 잇는다 → disclosure.origin_rcept_no
+#   3) 이벤트마다 유상증자결정(piicDecsn)·증권신고서(estkRs) API 원본 → api_response (직전과 같으면 저장하지 않음)
 ./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=collectJob from=2026-12-08"
 ./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=collectJob from=2026-08-01 to=2026-12-08"
 ```
