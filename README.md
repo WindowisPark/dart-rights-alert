@@ -24,13 +24,30 @@ v1 개발 중 (2026-12 ~ 2027-01). 대상은 주주배정 유상증자 하나.
 ./gradlew bootRun     # compose.yaml의 Postgres를 띄우고, Flyway로 스키마를 만든 뒤 설정을 확인하고 끝난다
 ```
 
-정상이면 로그에 `DART_API_KEY 로드됨 (길이 40자)`와 Flyway의 `Successfully applied 1 migration`이 보인다.
+정상이면 로그에 `DART_API_KEY 로드됨 (길이 40자)`가 보인다. Postgres는 호스트 5433 포트로 뜬다.
+
+### 수집 Job
+
+Job은 기본으로 꺼져 있고, 실행할 때 켜고 이름을 준다.
+
+```
+# 고유번호 전체(약 12만 건)를 corp에 적재
+./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=corpCodeJob"
+
+# 공시 목록: from 하루, 또는 from~to 기간 (유상증자결정, 증권신고서(지분증권))
+./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=disclosureListJob from=2026-12-08"
+./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=disclosureListJob from=2026-08-01 to=2026-12-08"
+```
+
+- 실패한 Job을 같은 파라미터로 다시 돌리면 실패한 날부터 이어서 한다
+- 이미 끝난 기간을 다시 받으려면 `run=2`처럼 파라미터를 하나 더 붙인다 (Spring Batch는 끝난 실행을 같은 파라미터로 다시 돌리지 않는다). 접수번호로 upsert하므로 건수는 늘지 않는다
+- 실행 기록은 `batch_run`에 남는다
 
 ## 구조
 
-- Java 21, Spring Boot 4.1, Gradle
-- PostgreSQL 17 (로컬은 Docker Compose), 스키마는 Flyway 마이그레이션(`src/main/resources/db/migration`)
-- 테이블: `disclosure`(공시 목록), `api_response`(응답 원본), `rights_offering`(유상증자 이벤트), `field_value`(필드별 값·출처·검증 이력), `holding`(보유 수량), `alert_log`(알림 발송 기록), `batch_run`(배치 실행 기록)
+- Java 21, Spring Boot 4.1, Spring Batch 6, Gradle
+- PostgreSQL 17 (로컬은 Docker Compose), 스키마는 Flyway 마이그레이션(`src/main/resources/db/migration`). Spring Batch 메타 테이블(`batch_*`)도 Flyway로 만든다
+- 테이블: `corp`(고유번호), `disclosure`(공시 목록), `api_response`(응답 원본), `rights_offering`(유상증자 이벤트), `field_value`(필드별 값·출처·검증 이력), `holding`(보유 수량), `alert_log`(알림 발송 기록), `batch_run`(배치 실행 기록)
 
 ## 데이터 출처
 

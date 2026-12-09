@@ -3,6 +3,8 @@ package io.github.windowispark.rightsalert.dart;
 import io.github.windowispark.rightsalert.config.DartProperties;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.function.Supplier;
 import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
@@ -47,12 +49,47 @@ public class DartClient {
         return body;
     }
 
+    /**
+     * 공시검색 하루치 한 페이지. detailType은 공시상세유형(B001 주요사항보고서, C001 증권신고서(지분증권) 등).
+     * 조회 결과가 없으면(013) 빈 페이지를 돌려준다.
+     */
+    public DisclosurePage list(LocalDate date, String detailType, int pageNo) {
+        String day = date.format(DateTimeFormatter.BASIC_ISO_DATE);
+        DisclosurePage page = call("list.json", () -> rest.get()
+                .uri(u -> u.path("/list.json")
+                        .queryParam("crtfc_key", apiKey())
+                        .queryParam("bgn_de", day)
+                        .queryParam("end_de", day)
+                        .queryParam("pblntf_detail_ty", detailType)
+                        .queryParam("page_no", pageNo)
+                        .queryParam("page_count", 100)
+                        .build())
+                .retrieve()
+                .body(DisclosurePage.class));
+        if (page == null) {
+            throw new DartApiException("list.json 응답이 비어 있다");
+        }
+        return switch (page.status()) {
+            case "000" -> page;
+            case "013" -> DisclosurePage.empty();
+            default -> throw new DartApiException("list.json 오류 " + page.status() + ": " + page.message());
+        };
+    }
+
     private <T> T call(String api, Supplier<T> request) {
         try {
             return retry.execute(request::get);
         } catch (RetryException e) {
             Throwable last = e.getCause() != null ? e.getCause() : e;
-            throw new DartApiException(api + " 호출 실패 (" + last.getClass().getSimpleName() + "): " + mask(last.getMessage()));
+            Throwable root = last;
+            while (root.getCause() != null) {
+                root = root.getCause();
+            }
+            String message = api + " 호출 실패 (" + last.getClass().getSimpleName() + "): " + mask(last.getMessage());
+            if (root != last) {
+                message += " / 원인 (" + root.getClass().getSimpleName() + "): " + mask(root.getMessage());
+            }
+            throw new DartApiException(message);
         }
     }
 
