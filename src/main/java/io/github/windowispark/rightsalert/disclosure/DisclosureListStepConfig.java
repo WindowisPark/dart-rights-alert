@@ -1,6 +1,5 @@
 package io.github.windowispark.rightsalert.disclosure;
 
-import io.github.windowispark.rightsalert.batch.BatchRunListener;
 import io.github.windowispark.rightsalert.dart.DartClient;
 import io.github.windowispark.rightsalert.dart.DisclosurePage;
 import java.time.LocalDate;
@@ -8,9 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.batch.core.job.Job;
-import org.springframework.batch.core.job.builder.JobBuilder;
-import org.springframework.batch.core.job.parameters.DefaultJobParametersValidator;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
@@ -28,22 +24,13 @@ import org.springframework.transaction.PlatformTransactionManager;
  * 하루를 한 트랜잭션으로 처리하고 다음 날짜를 저장해서, 실패하면 그 날부터 다시 시작한다.
  */
 @Configuration
-class DisclosureListJobConfig {
+class DisclosureListStepConfig {
 
-    private static final Logger log = LoggerFactory.getLogger(DisclosureListJobConfig.class);
+    private static final Logger log = LoggerFactory.getLogger(DisclosureListStepConfig.class);
 
     /** B001 주요사항보고서, C001 증권신고서(지분증권) */
     private static final List<String> DETAIL_TYPES = List.of("B001", "C001");
     private static final String NEXT_DATE = "nextDate";
-
-    @Bean
-    Job disclosureListJob(JobRepository jobRepository, Step disclosureListStep, BatchRunListener batchRunListener) {
-        return new JobBuilder("disclosureListJob", jobRepository)
-                .validator(new DefaultJobParametersValidator(new String[] {"from"}, new String[] {"to"}))
-                .listener(batchRunListener)
-                .start(disclosureListStep)
-                .build();
-    }
 
     @Bean
     Step disclosureListStep(JobRepository jobRepository, PlatformTransactionManager tx,

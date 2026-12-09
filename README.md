@@ -34,12 +34,14 @@ Job은 기본으로 꺼져 있고, 실행할 때 켜고 이름을 준다.
 # 고유번호 전체(약 12만 건)를 corp에 적재
 ./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=corpCodeJob"
 
-# 공시 목록: from 하루, 또는 from~to 기간 (유상증자결정, 증권신고서(지분증권))
-./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=disclosureListJob from=2026-12-08"
-./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=disclosureListJob from=2026-08-01 to=2026-12-08"
+# 수집: from 하루, 또는 from~to 기간
+#   1) 공시 목록(유상증자결정, 증권신고서(지분증권)) → disclosure
+#   2) 그 회사들의 유상증자결정(piicDecsn)·증권신고서(estkRs) API 원본 → api_response (직전과 같으면 저장하지 않음)
+./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=collectJob from=2026-12-08"
+./gradlew bootRun --args="--spring.batch.job.enabled=true --spring.batch.job.name=collectJob from=2026-08-01 to=2026-12-08"
 ```
 
-- 실패한 Job을 같은 파라미터로 다시 돌리면 실패한 날부터 이어서 한다
+- 실패한 Job을 같은 파라미터로 다시 돌리면 실패한 지점부터 이어서 한다
 - 이미 끝난 기간을 다시 받으려면 `run=2`처럼 파라미터를 하나 더 붙인다 (Spring Batch는 끝난 실행을 같은 파라미터로 다시 돌리지 않는다). 접수번호로 upsert하므로 건수는 늘지 않는다
 - 실행 기록은 `batch_run`에 남는다
 

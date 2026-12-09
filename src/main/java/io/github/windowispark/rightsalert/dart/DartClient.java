@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * OpenDART HTTP 호출. 네트워크 오류와 5xx만 재시도하고, DART 상태 코드 오류는 재시도하지 않는다.
@@ -20,13 +22,18 @@ import org.springframework.web.client.RestClient;
 @Component
 public class DartClient {
 
+    private static final Duration MIN_INTERVAL = Duration.ofMillis(100);
+
     private final RestClient rest;
     private final DartProperties props;
+    private final JsonMapper json;
     private final RetryTemplate retry;
+    private long lastCallAt;
 
-    DartClient(RestClient.Builder builder, DartProperties props) {
+    DartClient(RestClient.Builder builder, DartProperties props, JsonMapper json) {
         this.rest = builder.baseUrl(props.baseUrl()).build();
         this.props = props;
+        this.json = json;
         this.retry = new RetryTemplate(RetryPolicy.builder()
                 .maxRetries(3)
                 .delay(Duration.ofSeconds(2))
@@ -76,7 +83,30 @@ public class DartClient {
         };
     }
 
+    /**
+     * 고유번호 하나로 부르는 상세 API(piicDecsn, estkRs 등)를 원본 그대로 받는다.
+     * 날짜 조건은 이벤트의 최초 공시 접수일에 걸리고, 내용은 항상 최신 정정본이다 (2026-12-09 아이에이로 확인).
+     */
+    public RawResponse detail(String api, String corpCode, LocalDate bgn, LocalDate end) {
+        String body = call(api, () -> rest.get()
+                .uri(u -> u.path("/" + api + ".json")
+                        .queryParam("crtfc_key", apiKey())
+                        .queryParam("corp_code", corpCode)
+                        .queryParam("bgn_de", bgn.format(DateTimeFormatter.BASIC_ISO_DATE))
+                        .queryParam("end_de", end.format(DateTimeFormatter.BASIC_ISO_DATE))
+                        .build())
+                .retrieve()
+                .body(String.class));
+        JsonNode node = json.readTree(body == null ? "{}" : body);
+        String status = node.path("status").asString("");
+        if (!status.equals("000") && !status.equals("013")) {
+            throw new DartApiException(api + " 오류 " + status + ": " + node.path("message").asString(""));
+        }
+        return new RawResponse(status, body);
+    }
+
     private <T> T call(String api, Supplier<T> request) {
+        throttle();
         try {
             return retry.execute(request::get);
         } catch (RetryException e) {
@@ -91,6 +121,20 @@ public class DartClient {
             }
             throw new DartApiException(message);
         }
+    }
+
+    /** 호출 사이에 최소 간격을 둔다. 분당 한도는 확인하지 못했지만, 막히면 하루치 수집이 멈춘다 */
+    private synchronized void throttle() {
+        long wait = lastCallAt + MIN_INTERVAL.toMillis() - System.currentTimeMillis();
+        if (wait > 0) {
+            try {
+                Thread.sleep(wait);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new DartApiException("호출 대기 중 중단됐다");
+            }
+        }
+        lastCallAt = System.currentTimeMillis();
     }
 
     private String apiKey() {
