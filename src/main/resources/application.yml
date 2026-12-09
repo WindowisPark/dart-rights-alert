@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: dart-rights-alert
+  config:
+    # 프로젝트 루트의 .env를 properties 형식으로 읽는다. 없으면 무시한다.
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/rights}
+    username: ${DB_USERNAME:rights}
+    password: ${DB_PASSWORD:rights}
+  docker:
+    compose:
+      # 앱이 끝나도 Postgres 컨테이너는 계속 띄워 둔다
+      lifecycle-management: start-only
+
+dart:
+  api-key: ${DART_API_KEY:}
+  base-url: https://opendart.fss.or.kr/api
