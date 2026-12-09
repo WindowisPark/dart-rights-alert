@@ -21,6 +21,8 @@ repositories {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-restclient")
 
     // DB 스키마는 Flyway 마이그레이션(src/main/resources/db/migration)으로만 바꾼다
     implementation("org.springframework.boot:spring-boot-starter-flyway")

@@ -8,6 +8,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/rights}
     username: ${DB_USERNAME:rights}
     password: ${DB_PASSWORD:rights}
+  batch:
+    job:
+      # Job이 여러 개라 기본은 끈다. 실행할 때 켜고 이름을 준다 (README "실행" 참고)
+      enabled: false
   docker:
     compose:
       # 앱이 끝나도 Postgres 컨테이너는 계속 띄워 둔다
